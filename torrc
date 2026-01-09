@@ -1,0 +1,45 @@
+# Configuration Tor pour OSINT
+# /etc/tor/torrc
+
+## Ports
+SOCKSPort 0.0.0.0:9050
+ControlPort 9051
+
+## Sécurité et isolation
+CookieAuthentication 1
+DataDirectory /var/lib/tor
+
+## Circuits isolés pour chaque requête
+IsolateClientAddr 1
+IsolateSOCKSAuth 1
+IsolateClientProtocol 1
+IsolateDestPort 1
+IsolateDestAddr 1
+
+## Performance
+CircuitBuildTimeout 30
+LearnCircuitBuildTimeout 0
+NumEntryGuards 8
+
+## Logs (debug si nécessaire)
+Log notice stdout
+SafeLogging 1
+
+## Exit nodes (optionnel - peut être configuré par pays)
+# ExitNodes {be},{fr},{de},{nl}
+# StrictNodes 1
+
+## Pour éviter certains services connus
+ExcludeExitNodes {cn},{ru},{ir},{sy}
+
+## Optimisations pour navigateurs
+OptimisticData 1
+DormantTimeoutDisabledByIdleStreams 1
+
+## Circuit lifetime
+MaxCircuitDirtiness 600
+NewCircuitPeriod 30
+
+## DNS
+DNSPort 5353
+AutomapHostsOnResolve 1

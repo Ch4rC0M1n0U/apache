@@ -1,0 +1,17 @@
+[Unit]
+Description=Apache Guacamole OSINT Services
+Requires=docker.service
+After=docker.service network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/guacamole-osint
+ExecStartPre=/bin/sleep 10
+ExecStart=/usr/bin/docker compose -f /opt/guacamole-osint/guacamole-docker-compose.yml up -d
+ExecStop=/usr/bin/docker compose -f /opt/guacamole-osint/guacamole-docker-compose.yml down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

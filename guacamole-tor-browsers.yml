@@ -1,0 +1,168 @@
+version: '3.8'
+
+# Configuration supplémentaire pour navigateurs avec Tor
+# À utiliser en complément du docker-compose principal
+
+services:
+  # Firefox avec Tor intégré
+  firefox-tor:
+    image: lscr.io/linuxserver/firefox:latest
+    container_name: firefox-tor
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Brussels
+      - CUSTOM_USER=osint_tor
+      - PASSWORD=${FIREFOX_TOR_PASSWORD}
+      - DOCKER_MODS=linuxserver/mods:firefox-proxy
+      - PROXY_URL=socks5://tor-proxy:9050
+    volumes:
+      - firefox-tor-config:/config
+      - ./firefox-tor-downloads:/config/downloads
+    ports:
+      - "6030:3000"
+      - "6031:3001"
+    depends_on:
+      - tor-proxy
+    networks:
+      - osint_networks
+    shm_size: "2gb"
+    security_opt:
+      - seccomp:unconfined
+
+  # Proxy Tor dédié
+  tor-proxy:
+    image: dperson/torproxy:latest
+    container_name: tor-proxy
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Brussels
+      - LOCATION=BE
+    ports:
+      - "9050:9050"  # SOCKS proxy
+      - "9051:9051"  # Control port
+    volumes:
+      - tor-data:/var/lib/tor
+      - ./torrc:/etc/tor/torrc:ro
+    networks:
+      - osint_networks
+
+  # Tor Browser officiel (isolé)
+  tor-browser:
+    image: thetorproject/torbrowser-launcher:latest
+    container_name: tor-browser
+    restart: unless-stopped
+    environment:
+      - DISPLAY=:1
+      - TZ=Europe/Brussels
+    volumes:
+      - tor-browser-config:/home/torbrowser
+    ports:
+      - "6040:5900"  # VNC
+    networks:
+      - osint_networks
+    shm_size: "2gb"
+
+  # Chromium avec Tor via SOCKS proxy
+  chromium-tor:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: chromium-tor
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Brussels
+      - CUSTOM_USER=osint_chrome_tor
+      - PASSWORD=${CHROMIUM_TOR_PASSWORD}
+      - CHROME_CLI=--proxy-server="socks5://tor-proxy:9050" --no-sandbox --disable-gpu
+    volumes:
+      - chromium-tor-config:/config
+      - ./chromium-tor-downloads:/config/downloads
+    ports:
+      - "6050:3000"
+      - "6051:3001"
+    depends_on:
+      - tor-proxy
+    networks:
+      - osint_networks
+    shm_size: "2gb"
+    security_opt:
+      - seccomp:unconfined
+
+  # Brave Browser (alternative à Chromium)
+  brave-browser:
+    image: lscr.io/linuxserver/brave:latest
+    container_name: brave-osint
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Brussels
+      - CUSTOM_USER=osint_brave
+      - PASSWORD=${BRAVE_PASSWORD}
+    volumes:
+      - brave-config:/config
+      - ./brave-downloads:/config/downloads
+    ports:
+      - "6060:3000"
+      - "6061:3001"
+    networks:
+      - osint_networks
+    shm_size: "2gb"
+    security_opt:
+      - seccomp:unconfined
+
+  # Opera Browser (pour diversité d'empreintes)
+  opera-browser:
+    image: lscr.io/linuxserver/opera:latest
+    container_name: opera-osint
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Brussels
+      - CUSTOM_USER=osint_opera
+      - PASSWORD=${OPERA_PASSWORD}
+    volumes:
+      - opera-config:/config
+      - ./opera-downloads:/config/downloads
+    ports:
+      - "6070:3000"
+      - "6071:3001"
+    networks:
+      - osint_networks
+    shm_size: "2gb"
+    security_opt:
+      - seccomp:unconfined
+
+  # Mullvad Browser (navigateur axé sur la confidentialité)
+  mullvad-browser:
+    build:
+      context: ./mullvad-browser
+      dockerfile: Dockerfile
+    container_name: mullvad-osint
+    restart: unless-stopped
+    environment:
+      - DISPLAY=:1
+      - TZ=Europe/Brussels
+    volumes:
+      - mullvad-config:/home/mullvad
+    ports:
+      - "6080:5900"
+    networks:
+      - osint_networks
+    shm_size: "2gb"
+
+networks:
+  osint_networks:
+    external: true
+
+volumes:
+  firefox-tor-config:
+  chromium-tor-config:
+  brave-config:
+  opera-config:
+  mullvad-config:
+  tor-browser-config:
+  tor-data:

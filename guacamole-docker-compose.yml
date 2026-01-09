@@ -1,0 +1,135 @@
+version: '3.8'
+
+services:
+  # Base de données PostgreSQL pour Guacamole
+  guacamole-db:
+    image: postgres:15-alpine
+    container_name: guacamole-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: guacamole_db
+      POSTGRES_USER: guacamole_user
+      POSTGRES_PASSWORD: ${GUAC_DB_PASSWORD}
+    volumes:
+      - guacamole-db-data:/var/lib/postgresql/data
+      - ./initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
+    networks:
+      - osint_networks
+
+  # Guacamole Daemon
+  guacd:
+    image: guacamole/guacd:latest
+    container_name: guacd
+    restart: unless-stopped
+    networks:
+      - osint_networks
+
+  # Guacamole Web Application
+  guacamole:
+    image: guacamole/guacamole:latest
+    container_name: guacamole
+    restart: unless-stopped
+    ports:
+      - "6080:8080"
+    environment:
+      GUACD_HOSTNAME: guacd
+      POSTGRES_HOSTNAME: guacamole-db
+      POSTGRES_DATABASE: guacamole_db
+      POSTGRES_USER: guacamole_user
+      POSTGRES_PASSWORD: ${GUAC_DB_PASSWORD}
+      GUACAMOLE_HOME: /etc/guacamole
+    volumes:
+      - ./guacamole-home:/etc/guacamole
+    depends_on:
+      - guacd
+      - guacamole-db
+    networks:
+      - osint_networks
+
+  # Firefox pour navigation OSINT
+  firefox-osint:
+    image: lscr.io/linuxserver/firefox:latest
+    container_name: firefox-osint
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Brussels
+      - CUSTOM_USER=${FIREFOX_USER:-osint}
+      - PASSWORD=${FIREFOX_PASSWORD}
+    volumes:
+      - firefox-config:/config
+      - ./firefox-downloads:/config/downloads
+    ports:
+      - "6001:3000"  # Interface Web
+      - "6002:3001"  # Interface HTTPS
+    shm_size: "2gb"
+    networks:
+      - osint_networks
+    security_opt:
+      - seccomp:unconfined
+
+  # Ungoogled Chromium
+  chromium-osint:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: chromium-osint
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Brussels
+      - CUSTOM_USER=${CHROMIUM_USER:-osint}
+      - PASSWORD=${CHROMIUM_PASSWORD}
+      - CHROME_CLI=--no-sandbox --disable-gpu
+    volumes:
+      - chromium-config:/config
+      - ./chromium-downloads:/config/downloads
+    ports:
+      - "6010:3000"
+      - "6011:3001"
+    shm_size: "2gb"
+    networks:
+      - osint_networks
+    security_opt:
+      - seccomp:unconfined
+
+  # XRDP pour accès Windows-like
+  xrdp-desktop:
+    image: danielguerra/ubuntu-xrdp:latest
+    container_name: xrdp-desktop
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Brussels
+    volumes:
+      - xrdp-config:/home
+    ports:
+      - "6389:3389"
+    networks:
+      - osint_networks
+    shm_size: "1gb"
+
+  # Proxy Nginx pour Guacamole (optionnel mais recommandé)
+  nginx-guacamole:
+    image: nginx:alpine
+    container_name: nginx-guacamole
+    restart: unless-stopped
+    ports:
+      - "6443:443"
+      - "6000:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - guacamole
+    networks:
+      - osint_networks
+
+networks:
+  osint_networks:
+    external: true
+
+volumes:
+  guacamole-db-data:
+  firefox-config:
+  chromium-config:
+  xrdp-config:
